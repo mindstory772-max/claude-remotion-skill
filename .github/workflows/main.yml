@@ -1,0 +1,61 @@
+name: Remotion Video Renderer
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: Choose video to render
+        required: true
+        type: choice
+        options:
+          - focuscat
+          - profile
+          - selffix
+          - codeedit
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        working-directory: examples
+        run: npm install
+
+      - name: Install Remotion browser
+        working-directory: examples
+        run: npx remotion browser ensure
+
+      - name: Generate audio
+        working-directory: examples
+        run: npm run audio
+
+      - name: Render video
+        working-directory: examples
+        env:
+          COMPOSITION: ${{ inputs.composition }}
+        run: npm run "render:${COMPOSITION}"
+
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: remotion-video
+          path: examples/out/*.mp4
+          if-no-files-found: error
